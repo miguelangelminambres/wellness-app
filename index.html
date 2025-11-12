@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WellnessHub Pro - Sistema de Control</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f4f8; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .card { background: white; border-radius: 12px; padding: 30px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .hidden { display: none !important; }
+        
+        /* Header */
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px 30px; border-radius: 12px; margin-bottom: 30px; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-size: 28px; }
+        .logout-btn { background: rgba(255,255,255,0.2); color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; }
+        .logout-btn:hover { background: rgba(255,255,255,0.3); }
+        
+        /* Buttons */
+        .btn { background: #667eea; color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: 500; transition: all 0.3s; }
+        .btn:hover { background: #5568d3; transform: translateY(-2px); }
+        .btn-secondary { background: #6c757d; }
+        .btn-secondary:hover { background: #5a6268; }
+        .btn-danger { background: #dc3545; }
+        .btn-danger:hover { background: #c82333; }
+        .btn-success { background: #28a745; }
+        .btn-success:hover { background: #218838; }
+        
+        /* Forms */
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 500; color: #333; }
+        .form-group input, .form-group select { width: 100%; padding: 12px; border: 2px solid #e1e8ed; border-radius: 8px; font-size: 16px; }
+        .form-group input:focus { outline: none; border-color: #667eea; }
+        
+        /* Stats */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 25px; border-radius: 12px; }
+        .stat-card.green { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+        .stat-card.orange { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .stat-card.red { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
+        .stat-label { font-size: 14px; opacity: 0.9; margin-bottom: 8px; }
+        .stat-value { font-size: 36px; font-weight: bold; }
+        
+        /* Table */
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f8f9fa; padding: 15px; text-align: left; font-weight: 600; color: #495057; border-bottom: 2px solid #dee2e6; }
+        td { padding: 15px; border-bottom: 1px solid #dee2e6; }
+        tr:hover { background: #f8f9fa; }
+        
+        /* Badges */
+        .badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .badge-success { background: #d4edda; color: #155724; }
+        .badge-warning { background: #fff3cd; color: #856404; }
+        .badge-danger { background: #f8d7da; color: #721c24; }
+        
+        /* Alert */
+        .alert { padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .alert-danger { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .alert-info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        
+        /* Player Form */
+        .wellness-form { max-width: 600px; margin: 0 auto; }
+        .scale-input { display: flex; gap: 10px; flex-wrap: wrap; }
+        .scale-btn { flex: 1; min-width: 50px; padding: 15px; border: 2px solid #e1e8ed; background: white; border-radius: 8px; cursor: pointer; font-size: 16px; font-weight: 600; transition: all 0.3s; }
+        .scale-btn:hover { border-color: #667eea; }
+        .scale-btn.active { background: #667eea; color: white; border-color: #667eea; }
+        
+        /* Body Map */
+        .body-map { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+        .body-part { padding: 12px; border: 2px solid #e1e8ed; border-radius: 8px; cursor: pointer; text-align: center; transition: all 0.3s; }
+        .body-part:hover { border-color: #667eea; }
+        .body-part.selected { background: #667eea; color: white; border-color: #667eea; }
+        
+        /* Center content */
+        .center-content { max-width: 500px; margin: 100px auto; }
+        
+        /* Loading */
+        .loading { text-align: center; padding: 40px; color: #666; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- PANTALLA DE VALIDACIÓN DE LICENCIA -->
+        <div id="licenseScreen" class="center-content">
+            <div class="card">
+                <h1 style="text-align: center; margin-bottom: 30px; color: #667eea;">⚽ WellnessHub Pro</h1>
+                <div class="form-group">
+                    <label>Introduce tu clave de licencia:</label>
+                    <input type="text" id="licenseInput" placeholder="WELLNESS-XXXX-XXXX-XXXX" style="text-transform: uppercase;">
+                </div>
+                <button class="btn" onclick="validateLicense()" style="width: 100%;">Validar Licencia</button>
+                <div id="licenseError" class="alert alert-danger hidden" style="margin-top: 20px;"></div>
+            </div>
+        </div>
+
+        <!-- PANTALLA DE REGISTRO DE ENTRENADOR -->
+        <div id="coachRegisterScreen" class="center-content hidden">
+            <div class="card">
+                <h2 style="text-align: center; margin-bottom: 20px;">Registro de Entrenador</h2>
+                <p style="text-align: center; color: #666; margin-bottom: 30px;">Licencia validada. Crea tu cuenta de entrenador.</p>
+                <div class="form-group">
+                    <label>Nombre del Equipo:</label>
+                    <input type="text" id="teamName" placeholder="Ej: FC Barcelona">
+                </div>
+                <div class="form-group">
+                    <label>Tu Nombre Completo:</label>
+                    <input type="text" id="coachName" placeholder="Ej: Juan Pérez">
+                </div>
+                <div class="form-group">
+                    <label>Email:</label>
+                    <input type="email" id="coachEmail" placeholder="entrenador@equipo.com">
+                </div>
+                <div class="form-group">
+                    <label>Contraseña:</label>
+                    <input type="password" id="coachPassword" placeholder="Mínimo 6 caracteres">
+                </div>
+                <button class="btn" onclick="registerCoach()" style="width: 100%;">Crear Cuenta</button>
+                <div id="registerError" class="alert alert-danger hidden" style="margin-top: 20px;"></div>
+            </div>
+        </div>
+
+        <!-- PANTALLA DE LOGIN -->
+        <div id="loginScreen" class="center-content hidden">
+            <div class="card">
+                <h1 style="text-align: center; margin-bottom: 30px; color: #667eea;">⚽ WellnessHub Pro</h1>
+                <div class="form-group">
+                    <label>Email:</label>
+                    <input type="email" id="loginEmail" placeholder="tu@email.com">
+                </div>
+                <div class="form-group">
+                    <label>Contraseña:</label>
+                    <input type="password" id="loginPassword">
+                </div>
+                <button class="btn" onclick="login()" style="width: 100%;">Iniciar Sesión</button>
+                <div id="loginError" class="alert alert-danger hidden" style="margin-top: 20px;"></div>
+            </div>
+        </div>
+
+        <!-- PANEL DEL ENTRENADOR -->
+        <div id="coachPanel" class="hidden">
+            <div class="header">
+                <div>
+                    <h1>⚽ Panel del Entrenador</h1>
+                    <p id="teamNameDisplay" style="opacity: 0.9; margin-top: 5px;"></p>
+                </div>
+                <button class="logout-btn" onclick="logout()">Cerrar Sesión</button>
+            </div>
+
+            <!-- Stats del día -->
+            <div class="stats-grid" id="statsGrid"></div>
+
+            <!-- Tabs -->
+            <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                <button class="btn" onclick="showTab('dashboard')">📊 Dashboard</button>
+                <button class="btn-secondary btn" onclick="showTab('players')">👥 Jugadores</button>
+                <button class="btn-secondary btn" onclick="showTab('history')">📈 Historial</button>
+            </div>
+
+            <!-- Tab: Dashboard -->
+            <div id="dashboardTab" class="card">
+                <h2>Dashboard del Día</h2>
+                <div id="dashboardContent"></div>
+            </div>
+
+            <!-- Tab: Jugadores -->
+            <div id="playersTab" class="card hidden">
+                <h2>Gestión de Jugadores <span id="playerCount" style="color: #666;"></span></h2>
+                <button class="btn btn-success" onclick="showAddPlayer()" style="margin-bottom: 20px;">+ Agregar Jugador</button>
+                
+                <div id="addPlayerForm" class="hidden" style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                    <h3>Nuevo Jugador</h3>
+                    <div class="form-group">
+                        <label>Nombre Completo:</label>
+                        <input type="text" id="playerName">
+                    </div>
+                    <div class="form-group">
+                        <label>Email:</label>
+                        <input type="email" id="playerEmail">
+                    </div>
+                    <div class="form-group">
+                        <label>Contraseña:</label>
+                        <input type="password" id="playerPassword">
+                    </div>
+                    <button class="btn btn-success" onclick="addPlayer()">Crear Jugador</button>
+                    <button class="btn btn-secondary" onclick="hideAddPlayer()">Cancelar</button>
+                </div>
+
+                <div id="playersTable"></div>
+            </div>
+
+            <!-- Tab: Historial -->
+            <div id="historyTab" class="card hidden">
+                <h2>Historial de Registros</h2>
+                <div id="historyContent"></div>
+            </div>
+        </div>
+
+        <!-- PANEL DEL JUGADOR -->
+        <div id="playerPanel" class="hidden">
+            <div class="header">
+                <div>
+                    <h1>⚽ Registro Diario de Wellness</h1>
+                    <p id="playerNameDisplay" style="opacity: 0.9; margin-top: 5px;"></p>
+                </div>
+                <button class="logout-btn" onclick="logout()">Cerrar Sesión</button>
+            </div>
+
+            <div class="card wellness-form">
+                <div id="playerAlert"></div>
+                
+                <div class="form-group">
+                    <label>Calidad de Sueño (1-10):</label>
+                    <div class="scale-input" id="sleepScale"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>Fatiga Muscular (1-10):</label>
+                    <div class="scale-input" id="fatigueScale"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>Estado de Ánimo (1-10):</label>
+                    <div class="scale-input" id="moodScale"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>RPE - Percepción del Esfuerzo (1-10):</label>
+                    <div class="scale-input" id="rpeScale"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>Peso Corporal (kg):</label>
+                    <input type="number" id="bodyWeight" step="0.1" placeholder="Ej: 75.5">
+                </div>
+
+                <div class="form-group">
+                    <label>¿Tienes alguna zona con dolor?</label>
+                    <div class="body-map" id="bodyMap"></div>
+                </div>
+
+                <div id="painIntensities" class="hidden" style="margin-top: 20px;"></div>
+
+                <button class="btn" onclick="submitWellness()" style="width: 100%; margin-top: 20px;">Enviar Registro</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var SUPABASE_URL = 'https://aeqtbqcdylemvacvnpst.supabase.co/rest/v1';
+        var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFlcXRicWNkeWxlbXZhY3ZucHN0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI5NjA4NDQsImV4cCI6MjA3ODUzNjg0NH0.7M3VpZ6J4tcZIXgoUzJUwHjlGiGYwyRlJbK0-GKqEiE';
+        
+        var currentUser = null;
+        var currentLicense = null;
+        var selectedPainZones = [];
+        var wellnessData = { sleep: 0, fatigue: 0, mood: 0, rpe: 0 };
+
+        // Verificar sesión al cargar
+        window.onload = function() {
+            var session = localStorage.getItem('wellnessSession');
+            if (session) {
+                currentUser = JSON.parse(session);
+                if (currentUser.role === 'coach') {
+                    loadCoachPanel();
+                } else {
+                    loadPlayerPanel();
+                }
+            } else {
+                showScreen('licenseScreen');
+            }
+        };
+
+        function showScreen(screenId) {
+            document.getElementById('licenseScreen').classList.add('hidden');
+            document.getElementById('coachRegisterScreen').classList.add('hidden');
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('coachPanel').classList.add('hidden');
+            document.getElementById('playerPanel').classList.add('hidden');
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        function showMessage(elementId, message, type) {
+            var el = document.getElementById(elementId);
+            el.textContent = message;
+            el.className = 'alert alert-' + type;
+            el.classList.remove('hidden');
+        }
+
+        function hideMessage(elementId) {
+            document.getElementById(elementId).classList.add('hidden');
+        }
+
+        // VALIDAR LICENCIA
+        function validateLicense() {
+            var licenseKey = document.getElementById('licenseInput').value.trim().toUpperCase();
+            if (!licenseKey) {
+                showMessage('licenseError', 'Por favor introduce una clave de licencia', 'danger');
+                return;
+            }
+
+            fetch(SUPABASE_URL + '/licenses?license_key=eq.' + licenseKey, {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.length === 0) {
+                    showMessage('licenseError', 'Licencia no válida', 'danger');
+                    return;
+                }
+                
+                var license = data[0];
+                currentLicense = license;
+
+                if (license.status === 'revoked') {
+                    showMessage('licenseError', 'Esta licencia ha sido revocada', 'danger');
+                    return;
+                }
+
+                if (license.status === 'pending') {
+                    showScreen('coachRegisterScreen');
+                } else if (license.status === 'active') {
+                    showScreen('loginScreen');
+                }
+            })
+            .catch(function() {
+                showMessage('licenseError', 'Error al validar licencia', 'danger');
+            });
+        }
+
+        // REGISTRAR ENTRENADOR
+        function registerCoach() {
+            var teamName = document.getElementById('teamName').value.trim();
+            var coachName = document.getElementById('coachName').value.trim();
+            var email = document.getElementById('coachEmail').value.trim();
+            var password = document.getElementById('coachPassword').value;
+
+            if (!teamName || !coachName || !email || !password) {
+                showMessage('registerError', 'Todos los campos son obligatorios', 'danger');
+                return;
+            }
+
+            if (password.length < 6) {
+                showMessage('registerError', 'La contraseña debe tener mínimo 6 caracteres', 'danger');
+                return;
+            }
+
+            // Crear equipo
+            fetch(SUPABASE_URL + '/teams', {
+                method: 'POST',
+                headers: {
+                    'apikey': SUPABASE_KEY,
+                    'Authorization': 'Bearer ' + SUPABASE_KEY,
+                    'Content-Type': 'application/json',
+                    'Prefer': 'return=representation'
+                },
+                body: JSON.stringify({
+                    license_id: currentLicense.id,
+                    team_name: teamName,
+                    player_count: 0
+                })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(teamData) {
+                var team = teamData[0];
+                
+                // Crear usuario entrenador
+                return fetch(SUPABASE_URL + '/users', {
+                    method: 'POST',
+                    headers: {
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': 'Bearer ' + SUPABASE_KEY,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'return=representation'
+                    },
+                    body: JSON.stringify({
+                        team_id: team.id,
+                        email: email,
+                        password_hash: btoa(password),
+                        full_name: coachName,
+                        role: 'coach'
+                    })
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(userData) {
+                    // Actualizar licencia a activa
+                    return fetch(SUPABASE_URL + '/licenses?id=eq.' + currentLicense.id, {
+                        method: 'PATCH',
+                        headers: {
+                            'apikey': SUPABASE_KEY,
+                            'Authorization': 'Bearer ' + SUPABASE_KEY,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            status: 'active',
+                            activated_at: new Date().toISOString(),
+                            team_name: teamName,
+                            coach_email: email
+                        })
+                    })
+                    .then(function() {
+                        // Actualizar team con coach_id
+                        return fetch(SUPABASE_URL + '/teams?id=eq.' + team.id, {
+                            method: 'PATCH',
+                            headers: {
+                                'apikey': SUPABASE_KEY,
+                                'Authorization': 'Bearer ' + SUPABASE_KEY,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ coach_id: userData[0].id })
+                        });
+                    })
+                    .then(function() {
+                        currentUser = { id: userData[0].id, email: email, name: coachName, role: 'coach', team_id: team.id, team_name: teamName };
+                        localStorage.setItem('wellnessSession', JSON.stringify(currentUser));
+                        loadCoachPanel();
+                    });
+                });
+            })
+            .catch(function() {
+                showMessage('registerError', 'Error al crear cuenta', 'danger');
+            });
+        }
+
+        // LOGIN
+        function login() {
+            var email = document.getElementById('loginEmail').value.trim();
+            var password = document.getElementById('loginPassword').value;
+
+            if (!email || !password) {
+                showMessage('loginError', 'Email y contraseña son obligatorios', 'danger');
+                return;
+            }
+
+            fetch(SUPABASE_URL + '/users?email=eq.' + email + '&password_hash=eq.' + btoa(password), {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.length === 0) {
+                    showMessage('loginError', 'Email o contraseña incorrectos', 'danger');
+                    return;
+                }
+
+                var user = data[0];
+                
+                // Obtener datos del equipo
+                return fetch(SUPABASE_URL + '/teams?id=eq.' + user.team_id, {
+                    headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(teamData) {
+                    currentUser = {
+                        id: user.id,
+                        email: user.email,
+                        name: user.full_name,
+                        role: user.role,
+                        team_id: user.team_id,
+                        team_name: teamData[0].team_name
+                    };
+                    localStorage.setItem('wellnessSession', JSON.stringify(currentUser));
+                    
+                    if (user.role === 'coach') {
+                        loadCoachPanel();
+                    } else {
+                        loadPlayerPanel();
+                    }
+                });
+            })
+            .catch(function() {
+                showMessage('loginError', 'Error al iniciar sesión', 'danger');
+            });
+        }
+
+        function logout() {
+            localStorage.removeItem('wellnessSession');
+            currentUser = null;
+            showScreen('loginScreen');
+        }
+
+        // PANEL ENTRENADOR
+        function loadCoachPanel() {
+            showScreen('coachPanel');
+            document.getElementById('teamNameDisplay').textContent = currentUser.team_name;
+            loadCoachDashboard();
+        }
+
+        function loadCoachDashboard() {
+            var today = new Date().toISOString().split('T')[0];
+            
+            // Cargar registros del día
+            fetch(SUPABASE_URL + '/wellness_records?team_id=eq.' + currentUser.team_id + '&date=eq.' + today + '&select=*', {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(records) {
+                // Cargar jugadores
+                return fetch(SUPABASE_URL + '/users?team_id=eq.' + currentUser.team_id + '&role=eq.player', {
+                    headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(players) {
+                    var totalPlayers = players.length;
+                    var registeredToday = records.length;
+                    var playersAtRisk = 0;
+
+                    for (var i = 0; i < records.length; i++) {
+                        var r = records[i];
+                        if (r.sleep_quality <= 3 || r.muscle_fatigue <= 3 || r.mood <= 3 || r.rpe >= 8) {
+                            playersAtRisk++;
+                        }
+                    }
+
+                    // Stats
+                    var statsHTML = '';
+                    statsHTML += '<div class="stat-card"><div class="stat-label">Total Jugadores</div><div class="stat-value">' + totalPlayers + '</div></div>';
+                    statsHTML += '<div class="stat-card green"><div class="stat-label">Registros Hoy</div><div class="stat-value">' + registeredToday + '</div></div>';
+                    statsHTML += '<div class="stat-card orange"><div class="stat-label">Pendientes</div><div class="stat-value">' + (totalPlayers - registeredToday) + '</div></div>';
+                    statsHTML += '<div class="stat-card red"><div class="stat-label">⚠️ En Riesgo</div><div class="stat-value">' + playersAtRisk + '</div></div>';
+                    document.getElementById('statsGrid').innerHTML = statsHTML;
+
+                    // Tabla dashboard
+                    var tableHTML = '<table><thead><tr><th>Jugador</th><th>Sueño</th><th>Fatiga</th><th>Ánimo</th><th>RPE</th><th>Peso</th><th>Estado</th></tr></thead><tbody>';
+                    
+                    if (records.length === 0) {
+                        tableHTML += '<tr><td colspan="7" style="text-align: center; color: #999;">No hay registros del día de hoy</td></tr>';
+                    } else {
+                        for (var i = 0; i < records.length; i++) {
+                            var rec = records[i];
+                            var player = players.find(function(p) { return p.id === rec.user_id; });
+                            var playerName = player ? player.full_name : 'Desconocido';
+                            
+                            var status = 'success';
+                            var statusText = 'Normal';
+                            if (rec.sleep_quality <= 3 || rec.muscle_fatigue <= 3 || rec.mood <= 3 || rec.rpe >= 8) {
+                                status = 'danger';
+                                statusText = '⚠️ Riesgo';
+                            }
+
+                            tableHTML += '<tr>';
+                            tableHTML += '<td>' + playerName + '</td>';
+                            tableHTML += '<td>' + rec.sleep_quality + '/10</td>';
+                            tableHTML += '<td>' + rec.muscle_fatigue + '/10</td>';
+                            tableHTML += '<td>' + rec.mood + '/10</td>';
+                            tableHTML += '<td>' + rec.rpe + '/10</td>';
+                            tableHTML += '<td>' + (rec.body_weight || '-') + ' kg</td>';
+                            tableHTML += '<td><span class="badge badge-' + status + '">' + statusText + '</span></td>';
+                            tableHTML += '</tr>';
+                        }
+                    }
+                    tableHTML += '</tbody></table>';
+                    document.getElementById('dashboardContent').innerHTML = tableHTML;
+                });
+            });
+        }
+
+        function showTab(tab) {
+            document.getElementById('dashboardTab').classList.add('hidden');
+            document.getElementById('playersTab').classList.add('hidden');
+            document.getElementById('historyTab').classList.add('hidden');
+
+            if (tab === 'dashboard') {
+                document.getElementById('dashboardTab').classList.remove('hidden');
+                loadCoachDashboard();
+            } else if (tab === 'players') {
+                document.getElementById('playersTab').classList.remove('hidden');
+                loadPlayers();
+            } else if (tab === 'history') {
+                document.getElementById('historyTab').classList.remove('hidden');
+                loadHistory();
+            }
+        }
+
+        function loadPlayers() {
+            fetch(SUPABASE_URL + '/users?team_id=eq.' + currentUser.team_id + '&role=eq.player', {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(players) {
+                document.getElementById('playerCount').textContent = '(' + players.length + '/30)';
+                
+                var html = '<table><thead><tr><th>Nombre</th><th>Email</th><th>Acciones</th></tr></thead><tbody>';
+                
+                if (players.length === 0) {
+                    html += '<tr><td colspan="3" style="text-align: center; color: #999;">No hay jugadores. Agrega el primero.</td></tr>';
+                } else {
+                    for (var i = 0; i < players.length; i++) {
+                        var p = players[i];
+                        html += '<tr>';
+                        html += '<td>' + p.full_name + '</td>';
+                        html += '<td>' + p.email + '</td>';
+                        html += '<td><button class="btn btn-danger" style="padding: 6px 12px; font-size: 14px;" onclick="deletePlayer(\'' + p.id + '\')">Eliminar</button></td>';
+                        html += '</tr>';
+                    }
+                }
+                html += '</tbody></table>';
+                document.getElementById('playersTable').innerHTML = html;
+            });
+        }
+
+        function showAddPlayer() {
+            document.getElementById('addPlayerForm').classList.remove('hidden');
+        }
+
+        function hideAddPlayer() {
+            document.getElementById('addPlayerForm').classList.add('hidden');
+            document.getElementById('playerName').value = '';
+            document.getElementById('playerEmail').value = '';
+            document.getElementById('playerPassword').value = '';
+        }
+
+        function addPlayer() {
+            var name = document.getElementById('playerName').value.trim();
+            var email = document.getElementById('playerEmail').value.trim();
+            var password = document.getElementById('playerPassword').value;
+
+            if (!name || !email || !password) {
+                alert('Todos los campos son obligatorios');
+                return;
+            }
+
+            // Verificar límite de 30 jugadores
+            fetch(SUPABASE_URL + '/users?team_id=eq.' + currentUser.team_id + '&role=eq.player&select=id', {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(players) {
+                if (players.length >= 30) {
+                    alert('Has alcanzado el límite de 30 jugadores');
+                    return;
+                }
+
+                fetch(SUPABASE_URL + '/users', {
+                    method: 'POST',
+                    headers: {
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': 'Bearer ' + SUPABASE_KEY,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'return=representation'
+                    },
+                    body: JSON.stringify({
+                        team_id: currentUser.team_id,
+                        email: email,
+                        password_hash: btoa(password),
+                        full_name: name,
+                        role: 'player'
+                    })
+                })
+                .then(function(r) { return r.json(); })
+                .then(function() {
+                    // Actualizar contador
+                    return fetch(SUPABASE_URL + '/teams?id=eq.' + currentUser.team_id, {
+                        method: 'PATCH',
+                        headers: {
+                            'apikey': SUPABASE_KEY,
+                            'Authorization': 'Bearer ' + SUPABASE_KEY,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ player_count: players.length + 1 })
+                    });
+                })
+                .then(function() {
+                    hideAddPlayer();
+                    loadPlayers();
+                });
+            });
+        }
+
+        function deletePlayer(playerId) {
+            if (!confirm('¿Eliminar este jugador?')) return;
+
+            fetch(SUPABASE_URL + '/users?id=eq.' + playerId, {
+                method: 'DELETE',
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            })
+            .then(function() {
+                loadPlayers();
+            });
+        }
+
+        function loadHistory() {
+            fetch(SUPABASE_URL + '/wellness_records?team_id=eq.' + currentUser.team_id + '&select=*&order=date.desc&limit=50', {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(records) {
+                return fetch(SUPABASE_URL + '/users?team_id=eq.' + currentUser.team_id + '&role=eq.player', {
+                    headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(players) {
+                    var html = '<table><thead><tr><th>Fecha</th><th>Jugador</th><th>Sueño</th><th>Fatiga</th><th>Ánimo</th><th>RPE</th><th>Peso</th></tr></thead><tbody>';
+                    
+                    if (records.length === 0) {
+                        html += '<tr><td colspan="7" style="text-align: center; color: #999;">No hay registros históricos</td></tr>';
+                    } else {
+                        for (var i = 0; i < records.length; i++) {
+                            var rec = records[i];
+                            var player = players.find(function(p) { return p.id === rec.user_id; });
+                            var playerName = player ? player.full_name : 'Desconocido';
+                            var date = new Date(rec.date).toLocaleDateString('es-ES');
+
+                            html += '<tr>';
+                            html += '<td>' + date + '</td>';
+                            html += '<td>' + playerName + '</td>';
+                            html += '<td>' + rec.sleep_quality + '/10</td>';
+                            html += '<td>' + rec.muscle_fatigue + '/10</td>';
+                            html += '<td>' + rec.mood + '/10</td>';
+                            html += '<td>' + rec.rpe + '/10</td>';
+                            html += '<td>' + (rec.body_weight || '-') + ' kg</td>';
+                            html += '</tr>';
+                        }
+                    }
+                    html += '</tbody></table>';
+                    document.getElementById('historyContent').innerHTML = html;
+                });
+            });
+        }
+
+        // PANEL JUGADOR
+        function loadPlayerPanel() {
+            showScreen('playerPanel');
+            document.getElementById('playerNameDisplay').textContent = currentUser.name;
+            
+            // Verificar si ya registró hoy
+            var today = new Date().toISOString().split('T')[0];
+            fetch(SUPABASE_URL + '/wellness_records?user_id=eq.' + currentUser.id + '&date=eq.' + today, {
+                headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.length > 0) {
+                    document.getElementById('playerAlert').innerHTML = '<div class="alert alert-success">✅ Ya has registrado tus datos de hoy. ¡Gracias!</div>';
+                } else {
+                    document.getElementById('playerAlert').innerHTML = '<div class="alert alert-info">Por favor completa tu registro diario de wellness.</div>';
+                }
+            });
+
+            createScales();
+            createBodyMap();
+        }
+
+        function createScales() {
+            var scales = ['sleepScale', 'fatigueScale', 'moodScale', 'rpeScale'];
+            var types = ['sleep', 'fatigue', 'mood', 'rpe'];
+            
+            for (var s = 0; s < scales.length; s++) {
+                var html = '';
+                for (var i = 1; i <= 10; i++) {
+                    html += '<button type="button" class="scale-btn" onclick="selectScale(\'' + types[s] + '\', ' + i + ')">' + i + '</button>';
+                }
+                document.getElementById(scales[s]).innerHTML = html;
+            }
+        }
+
+        function selectScale(type, value) {
+            wellnessData[type] = value;
+            var buttons = document.getElementById(type + 'Scale').getElementsByClassName('scale-btn');
+            for (var i = 0; i < buttons.length; i++) {
+                buttons[i].classList.remove('active');
+                if (parseInt(buttons[i].textContent) === value) {
+                    buttons[i].classList.add('active');
+                }
+            }
+        }
+
+        function createBodyMap() {
+            var parts = ['Cabeza', 'Cuello', 'Hombro Izq', 'Hombro Der', 'Brazo Izq', 'Brazo Der', 
+                        'Espalda Alta', 'Espalda Baja', 'Abdomen', 'Cadera', 'Muslo Izq', 'Muslo Der',
+                        'Rodilla Izq', 'Rodilla Der', 'Pantorrilla Izq', 'Pantorrilla Der', 'Tobillo Izq', 'Tobillo Der'];
+            
+            var html = '';
+            for (var i = 0; i < parts.length; i++) {
+                html += '<div class="body-part" onclick="togglePainZone(\'' + parts[i] + '\')">' + parts[i] + '</div>';
+            }
+            document.getElementById('bodyMap').innerHTML = html;
+        }
+
+        function togglePainZone(zone) {
+            var index = selectedPainZones.indexOf(zone);
+            if (index > -1) {
+                selectedPainZones.splice(index, 1);
+            } else {
+                selectedPainZones.push(zone);
+            }
+            
+            var parts = document.getElementById('bodyMap').getElementsByClassName('body-part');
+            for (var i = 0; i < parts.length; i++) {
+                if (parts[i].textContent === zone) {
+                    parts[i].classList.toggle('selected');
+                }
+            }
+
+            if (selectedPainZones.length > 0) {
+                var html = '<h3 style="margin-bottom: 15px;">Indica la intensidad del dolor (1-10):</h3>';
+                for (var i = 0; i < selectedPainZones.length; i++) {
+                    html += '<div style="margin-bottom: 15px;">';
+                    html += '<label style="display: block; margin-bottom: 8px;"><strong>' + selectedPainZones[i] + '</strong></label>';
+                    html += '<div class="scale-input" id="pain_' + i + '"></div>';
+                    html += '</div>';
+                }
+                document.getElementById('painIntensities').innerHTML = html;
+                document.getElementById('painIntensities').classList.remove('hidden');
+
+                for (var i = 0; i < selectedPainZones.length; i++) {
+                    var scaleHTML = '';
+                    for (var j = 1; j <= 10; j++) {
+                        scaleHTML += '<button type="button" class="scale-btn" data-zone="' + i + '" data-intensity="' + j + '" onclick="selectPainIntensity(' + i + ', ' + j + ')">' + j + '</button>';
+                    }
+                    document.getElementById('pain_' + i).innerHTML = scaleHTML;
+                }
+            } else {
+                document.getElementById('painIntensities').classList.add('hidden');
+            }
+        }
+
+        function selectPainIntensity(zoneIndex, intensity) {
+            var buttons = document.getElementById('pain_' + zoneIndex).getElementsByClassName('scale-btn');
+            for (var i = 0; i < buttons.length; i++) {
+                buttons[i].classList.remove('active');
+                if (parseInt(buttons[i].getAttribute('data-intensity')) === intensity) {
+                    buttons[i].classList.add('active');
+                }
+            }
+        }
+
+        function submitWellness() {
+            if (!wellnessData.sleep || !wellnessData.fatigue || !wellnessData.mood || !wellnessData.rpe) {
+                alert('Por favor completa todas las escalas (Sueño, Fatiga, Ánimo, RPE)');
+                return;
+            }
+
+            var weight = document.getElementById('bodyWeight').value;
+            if (!weight) {
+                alert('Por favor introduce tu peso corporal');
+                return;
+            }
+
+            // Validar intensidades de dolor
+            var painData = [];
+            if (selectedPainZones.length > 0) {
+                for (var i = 0; i < selectedPainZones.length; i++) {
+                    var buttons = document.getElementById('pain_' + i).getElementsByClassName('scale-btn');
+                    var intensity = 0;
+                    for (var j = 0; j < buttons.length; j++) {
+                        if (buttons[j].classList.contains('active')) {
+                            intensity = parseInt(buttons[j].getAttribute('data-intensity'));
+                            break;
+                        }
+                    }
+                    if (intensity === 0) {
+                        alert('Por favor indica la intensidad del dolor para ' + selectedPainZones[i]);
+                        return;
+                    }
+                    painData.push({ zone: selectedPainZones[i], intensity: intensity });
+                }
+            }
+
+            // Crear registro
+            fetch(SUPABASE_URL + '/wellness_records', {
+                method: 'POST',
+                headers: {
+                    'apikey': SUPABASE_KEY,
+                    'Authorization': 'Bearer ' + SUPABASE_KEY,
+                    'Content-Type': 'application/json',
+                    'Prefer': 'return=representation'
+                },
+                body: JSON.stringify({
+                    user_id: currentUser.id,
+                    team_id: currentUser.team_id,
+                    date: new Date().toISOString().split('T')[0],
+                    sleep_quality: wellnessData.sleep,
+                    muscle_fatigue: wellnessData.fatigue,
+                    mood: wellnessData.mood,
+                    rpe: wellnessData.rpe,
+                    body_weight: parseFloat(weight)
+                })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(recordData) {
+                var record = recordData[0];
+                
+                // Guardar zonas de dolor
+                if (painData.length > 0) {
+                    var promises = [];
+                    for (var i = 0; i < painData.length; i++) {
+                        promises.push(
+                            fetch(SUPABASE_URL + '/pain_zones', {
+                                method: 'POST',
+                                headers: {
+                                    'apikey': SUPABASE_KEY,
+                                    'Authorization': 'Bearer ' + SUPABASE_KEY,
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify({
+                                    record_id: record.id,
+                                    zone: painData[i].zone,
+                                    intensity: painData[i].intensity
+                                })
+                            })
+                        );
+                    }
+                    return Promise.all(promises);
+                }
+            })
+            .then(function() {
+                document.getElementById('playerAlert').innerHTML = '<div class="alert alert-success">✅ ¡Registro enviado correctamente! Gracias por completar tu wellness diario.</div>';
+                
+                // Limpiar formulario
+                wellnessData = { sleep: 0, fatigue: 0, mood: 0, rpe: 0 };
+                selectedPainZones = [];
+                document.getElementById('bodyWeight').value = '';
+                
+                var allButtons = document.getElementsByClassName('scale-btn');
+                for (var i = 0; i < allButtons.length; i++) {
+                    allButtons[i].classList.remove('active');
+                }
+                
+                var parts = document.getElementById('bodyMap').getElementsByClassName('body-part');
+                for (var i = 0; i < parts.length; i++) {
+                    parts[i].classList.remove('selected');
+                }
+                
+                document.getElementById('painIntensities').classList.add('hidden');
+            })
+            .catch(function() {
+                alert('Error al enviar el registro. Inténtalo de nuevo.');
+            });
+        }
+    </script>
+</body>
+</html>
